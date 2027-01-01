@@ -21,6 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -112,11 +113,22 @@ fun GoalsScreen(
                 items(state.goals.size) { index ->
                     val item = state.goals[index]
                     val isCompleted = item.isCompleted
-                    val progressColor = if (isCompleted) {
-                        Color(0xFF4ADE80) // Success green
-                    } else {
-                        MaterialTheme.colorScheme.primary
+                    val pct = Math.round(item.progressPercentage)
+                    val milestoneColor = when {
+                        pct >= 100 -> Color(0xFF4ADE80) // Completed green
+                        pct >= 75 -> Color(0xFFA855F7)  // 75% purple
+                        pct >= 50 -> Color(0xFF06B6D4)  // 50% cyan/teal
+                        pct >= 25 -> Color(0xFFF59E0B)  // 25% amber
+                        else -> MaterialTheme.colorScheme.primary
                     }
+                    val milestoneLabel = when {
+                        pct >= 100 -> "100% 🎉"
+                        pct >= 75 -> "75% milestone"
+                        pct >= 50 -> "50% milestone"
+                        pct >= 25 -> "25% milestone"
+                        else -> null
+                    }
+                    val progressColor = milestoneColor
 
                     ExpressiveCard(
                         onClick = { viewModel.toggleGoalExpanded(item.goal.id) }
@@ -133,8 +145,24 @@ fun GoalsScreen(
                                 text = item.goal.name,
                                 style = MaterialTheme.typography.titleSmall,
                                 maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.weight(1f)
                             )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(50))
+                                    .background(milestoneColor.copy(alpha = 0.22f))
+                                    .padding(horizontal = 7.dp, vertical = 2.dp)
+                            ) {
+                                Text(
+                                    text = "$pct%",
+                                    style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                                    color = milestoneColor,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            }
                         }
                         Spacer(modifier = Modifier.height(4.dp))
 
@@ -176,28 +204,23 @@ fun GoalsScreen(
                             trackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f)
                         )
 
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            val pct = Math.round(item.progressPercentage)
-                            val milestoneLabel = when {
-                                pct >= 100 -> "100% 🎉"
-                                pct >= 75 -> "75% milestone"
-                                pct >= 50 -> "50% milestone"
-                                pct >= 25 -> "25% milestone"
-                                else -> null
-                            }
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = if (isCompleted) "Completed" else "${formatCurrency(item.remaining)} left",
+                            style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            softWrap = false,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        if (milestoneLabel != null) {
                             Text(
-                                text = "$pct% Saved${if (milestoneLabel != null) " · $milestoneLabel" else ""}",
-                                style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
-                                color = progressColor
-                            )
-                            Text(
-                                text = if (isCompleted) "Completed" else "${formatCurrency(item.remaining)} left",
+                                text = milestoneLabel,
                                 style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = milestoneColor,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(top = 2.dp)
                             )
                         }
 
@@ -277,7 +300,7 @@ fun GoalsScreen(
             exit = fadeOut() + slideOutVertically { it },
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .padding(bottom = 12.dp)
+                .padding(bottom = 26.dp)
         ) {
             Button(
                 onClick = {

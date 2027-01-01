@@ -26,7 +26,7 @@ class CategorySync @Inject constructor(
                 icon = cat.icon,
                 appIcon = cat.appIcon,
                 userId = cat.userId,
-                isLivingCost = cat.isLivingCost,
+                isLivingCost = cat.isLivingCost != 0,
                 priority = cat.priority
             )
             performRemoteMutationIfUnchanged(
@@ -51,7 +51,7 @@ class CategorySync @Inject constructor(
                 icon = item.icon,
                 appIcon = item.appIcon,
                 userId = item.userId,
-                isLivingCost = item.isLivingCost,
+                isLivingCost = if (item.isLivingCost) 1 else 0,
                 syncStatus = 0,
                 priority = item.priority
             )

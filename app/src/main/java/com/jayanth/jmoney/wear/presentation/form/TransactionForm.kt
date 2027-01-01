@@ -1,6 +1,9 @@
 package com.jayanth.jmoney.wear.presentation.form
 
+import android.app.Activity
 import android.app.RemoteInput
+import android.content.Intent
+import android.speech.RecognizerIntent
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -99,12 +102,20 @@ fun TransactionForm(
         descInputLauncher.launch(intent)
     }
 
-    // Voice quick-entry launcher (parses e.g. "Coffee 180" locally via VoiceExpenseParser)
+    // Direct voice recognition launcher (opens Watch mic without keyboard)
     val voiceInputLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartActivityForResult()
     ) { result ->
-        val results = RemoteInput.getResultsFromIntent(result.data)
-        val spoken = results?.getCharSequence("voice_entry")?.toString()
+        val spoken = if (result.resultCode == Activity.RESULT_OK) {
+            result.data
+                ?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
+                ?.firstOrNull()
+                ?: RemoteInput.getResultsFromIntent(result.data)
+                    ?.getCharSequence("voice_entry")
+                    ?.toString()
+        } else {
+            null
+        }
         if (!spoken.isNullOrBlank()) {
             val parsed = VoiceExpenseParser.parse(spoken)
             if (parsed != null) {
@@ -119,14 +130,22 @@ fun TransactionForm(
     }
 
     val launchVoiceInput = {
-        val intent = RemoteInputIntentHelper.createActionRemoteInputIntent()
-        val remoteInputs = listOf(
-            RemoteInput.Builder("voice_entry")
-                .setLabel("Say e.g. Coffee 180")
-                .build()
-        )
-        RemoteInputIntentHelper.putRemoteInputsExtra(intent, remoteInputs)
-        voiceInputLauncher.launch(intent)
+        val speechIntent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            putExtra(RecognizerIntent.EXTRA_PROMPT, "Say e.g. Coffee 180")
+        }
+        try {
+            voiceInputLauncher.launch(speechIntent)
+        } catch (_: Exception) {
+            val fallback = RemoteInputIntentHelper.createActionRemoteInputIntent()
+            val remoteInputs = listOf(
+                RemoteInput.Builder("voice_entry")
+                    .setLabel("Say e.g. Coffee 180")
+                    .build()
+            )
+            RemoteInputIntentHelper.putRemoteInputsExtra(fallback, remoteInputs)
+            voiceInputLauncher.launch(fallback)
+        }
     }
     
     BackHandler(onBack = onCancel)

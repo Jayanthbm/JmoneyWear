@@ -68,17 +68,22 @@ fun TransactionCard(
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
+                    text = (if (isIncome) "+" else "-") + formatCurrency(amount),
+                    style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                    color = if (isIncome) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.error,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.End,
+                    maxLines = 1,
+                    softWrap = false,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Text(
                     text = date,
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
-            Spacer(modifier = Modifier.width(4.dp))
-            Text(
-                text = (if (isIncome) "+" else "-") + formatCurrency(amount),
-                style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
-                color = if (isIncome) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.error
-            )
         }
     }
 }

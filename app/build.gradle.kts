@@ -50,7 +50,7 @@ android {
         buildConfigField("String", "DEV_PASSWORD", "\"$devPassword\"")
 
         ndk {
-            abiFilters += "arm64-v8a"
+            abiFilters += "armeabi-v7a"
         }
     }
 

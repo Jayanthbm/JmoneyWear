@@ -5,11 +5,13 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -43,7 +45,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.ui.draw.scale
 
-private val KEY_SIZE = 32.dp
+private val KEY_SIZE = 26.dp
 private val SPACING = 3.dp
 
 @Composable
@@ -62,17 +64,19 @@ fun NumericKeypad(
         modifier = modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
-            .padding(horizontal = 40.dp, vertical = 6.dp),
+            .padding(start = 34.dp, end = 34.dp, top = 20.dp, bottom = 18.dp),
         contentAlignment = Alignment.Center
     ) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(SPACING)
         ) {
-            // Top action row: Close | DEL | OK — icon buttons
+            // Top action row: Close | Backspace | Confirm — inset below the clock & round bezel
             Row(
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                modifier = Modifier.fillMaxWidth()
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 10.dp)
             ) {
                 ActionButton(
                     icon = Icons.Filled.Close,
@@ -110,47 +114,13 @@ fun NumericKeypad(
             // Display current value with tabular digits
             Text(
                 text = if (displayValue.isEmpty()) "0" else displayValue,
-                style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
+                style = MaterialTheme.typography.titleMedium.copy(
+                    fontSize = 16.sp,
+                    fontFeatureSettings = "tnum"
+                ),
                 color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.padding(vertical = 1.dp)
+                modifier = Modifier.padding(vertical = 0.dp)
             )
-
-            // Quick amount stepper pills for one-handed entry on Galaxy Watch Ultra
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(SPACING),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                listOf(50, 100, 500).forEach { step ->
-                    Button(
-                        onClick = {
-                            val current = displayValue.toDoubleOrNull() ?: 0.0
-                            val updated = current + step
-                            displayValue = if (updated % 1.0 == 0.0) {
-                                updated.toLong().toString()
-                            } else {
-                                updated.toString()
-                            }
-                            onValueChange(updated)
-                        },
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(22.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                            contentColor = MaterialTheme.colorScheme.primary
-                        )
-                    ) {
-                        Text(
-                            text = "+$step",
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontSize = 10.sp,
-                                fontFeatureSettings = "tnum"
-                            ),
-                            maxLines = 1
-                        )
-                    }
-                }
-            }
 
             // Keypad number grid (1-2-3 / 4-5-6 / 7-8-9)
             val numberRows = listOf(
@@ -182,10 +152,12 @@ fun NumericKeypad(
                 }
             }
 
-            // Bottom row: C (clear), 0, . (decimal)
+            // Bottom row: C (clear), 0, . (decimal) — slightly narrower to clear bottom round bezel
             Row(
                 horizontalArrangement = Arrangement.spacedBy(SPACING),
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 10.dp)
             ) {
                 listOf("C", "0", ".").forEach { label ->
                     KeypadButton(
@@ -253,6 +225,7 @@ private fun ActionButton(
         onClick = onClick,
         interactionSource = interactionSource,
         shape = RoundedCornerShape(cornerRadius),
+        contentPadding = PaddingValues(0.dp),
         modifier = modifier
             .height(26.dp)
             .scale(scale),
@@ -261,11 +234,13 @@ private fun ActionButton(
             contentColor = textColor
         )
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = contentDescription,
-            modifier = Modifier.scale(0.85f)
-        )
+        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Icon(
+                imageVector = icon,
+                contentDescription = contentDescription,
+                modifier = Modifier.size(16.dp)
+            )
+        }
     }
 }
 
@@ -293,6 +268,7 @@ private fun KeypadButton(
         onClick = onClick,
         interactionSource = interactionSource,
         shape = RoundedCornerShape(cornerRadius),
+        contentPadding = PaddingValues(0.dp),
         modifier = modifier
             .height(KEY_SIZE)
             .width(KEY_SIZE)
@@ -302,10 +278,12 @@ private fun KeypadButton(
             contentColor = MaterialTheme.colorScheme.onPrimaryContainer
         )
     ) {
-        Text(
-            text = label,
-            fontSize = 14.sp,
-            textAlign = TextAlign.Center
-        )
+        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Text(
+                text = label,
+                fontSize = 14.sp,
+                textAlign = TextAlign.Center
+            )
+        }
     }
 }

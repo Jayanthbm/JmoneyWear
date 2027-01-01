@@ -72,7 +72,7 @@ data class SupabaseCategory(
     val icon: String? = null,
     @SerialName("app_icon") val appIcon: String? = null,
     @SerialName("user_id") val userId: String,
-    @SerialName("is_living_cost") val isLivingCost: Int = 0,
+    @SerialName("is_living_cost") val isLivingCost: Boolean = false,
     val priority: Int = 0
 )
 
