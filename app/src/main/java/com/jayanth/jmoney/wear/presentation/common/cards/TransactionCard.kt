@@ -76,7 +76,7 @@ fun TransactionCard(
             Spacer(modifier = Modifier.width(4.dp))
             Text(
                 text = (if (isIncome) "+" else "-") + formatCurrency(amount),
-                style = MaterialTheme.typography.labelSmall,
+                style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
                 color = if (isIncome) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.error
             )
         }

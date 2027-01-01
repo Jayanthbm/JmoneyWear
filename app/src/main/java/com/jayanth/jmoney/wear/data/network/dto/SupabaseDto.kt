@@ -119,7 +119,21 @@ data class SupabaseGoal(
     val logo: String? = null,
     @SerialName("goal_amount") val goalAmount: Double,
     @SerialName("current_amount") val currentAmount: Double,
+    @SerialName("target_date") val targetDate: String? = null,
     @SerialName("user_id") val userId: String
+)
+
+@Serializable
+data class SupabaseGoalContribution(
+    val id: String,
+    @SerialName("goal_id") val goalId: String,
+    @SerialName("user_id") val userId: String,
+    val amount: Double,
+    val note: String? = null,
+    val date: String,
+    @SerialName("created_at") val createdAt: String? = null,
+    @SerialName("updated_at") val updatedAt: String? = null,
+    val deleted: Boolean = false
 )
 
 @Serializable

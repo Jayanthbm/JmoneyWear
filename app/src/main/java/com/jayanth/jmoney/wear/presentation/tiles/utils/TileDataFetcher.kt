@@ -121,8 +121,13 @@ class TileDataFetcher @Inject constructor(
         val budget = budgets.firstOrNull { it.id == budgetId } ?: return null
 
         val today = LocalDate.now()
-        val monthStart = today.withDayOfMonth(1).toString()
-        val monthEnd = today.withDayOfMonth(today.lengthOfMonth()).toString()
+        val period = com.jayanth.jmoney.wear.presentation.utils.BudgetPeriodCalculator.activePeriod(
+            interval = budget.interval,
+            startDateStr = budget.startDate,
+            today = today
+        )
+        val periodStart = period.startDate.toString()
+        val periodEnd = period.endDate.toString()
 
         val categoryIds = try {
             Json.decodeFromString<List<String>>(budget.categories)
@@ -131,23 +136,21 @@ class TileDataFetcher @Inject constructor(
         }
 
         val spent = if (categoryIds.isNotEmpty()) {
-            transactionDao.getBudgetSpending(userId, categoryIds, monthStart, monthEnd) ?: 0.0
+            transactionDao.getBudgetSpending(userId, categoryIds, periodStart, periodEnd) ?: 0.0
         } else 0.0
 
         val remaining = budget.amount - spent
         val isOverspent = remaining < 0
         val percentage = if (budget.amount > 0) (spent / budget.amount) else 0.0
 
-        val daysInMonth = today.lengthOfMonth()
-        val currentDay = today.dayOfMonth
-        val remainingDays = daysInMonth - currentDay + 1
+        val remainingDays = (java.time.temporal.ChronoUnit.DAYS.between(today, period.endDate) + 1).toInt().coerceAtLeast(1)
 
         val advice = if (isOverspent) {
             val overspentVal = spent - budget.amount
-            "Overspent ₹${String.format("%.0f", overspentVal)}"
+            "Overspent ₹${String.format(java.util.Locale.US, "%.0f", overspentVal)}"
         } else {
-            val perDay = if (remainingDays > 0) remaining / remainingDays else remaining
-            "₹${String.format("%.0f", perDay)}/day left"
+            val perDay = remaining / remainingDays
+            "₹${String.format(java.util.Locale.US, "%.0f", perDay)}/day left"
         }
 
         return BudgetSpendingData(

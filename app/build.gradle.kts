@@ -89,7 +89,7 @@ dependencies {
     implementation(libs.compose.foundation)
     implementation(libs.compose.material3)
     implementation(libs.compose.material.icons.extended)
-    implementation(libs.compose.ui.tooling)
+    debugImplementation(libs.compose.ui.tooling)
     implementation(libs.core.splashscreen)
     implementation(libs.play.services.wearable)
     implementation(libs.ui)
@@ -99,7 +99,7 @@ dependencies {
 
     // Wear Tiles
     implementation(libs.wear.tiles)
-    implementation(libs.wear.tiles.tooling)
+    debugImplementation(libs.wear.tiles.tooling)
     implementation(libs.wear.protolayout)
     implementation(libs.wear.protolayout.expression)
     implementation(libs.wear.protolayout.material)

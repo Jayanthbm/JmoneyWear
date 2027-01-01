@@ -38,11 +38,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.Mic
 import androidx.wear.input.RemoteInputIntentHelper
 import com.jayanth.jmoney.wear.data.database.CategoryEntity
 import com.jayanth.jmoney.wear.data.database.PayeeEntity
 import com.jayanth.jmoney.wear.presentation.common.buttons.ExpressiveButton
 import com.jayanth.jmoney.wear.presentation.common.cards.ExpressiveCard
+import com.jayanth.jmoney.wear.presentation.utils.VoiceExpenseParser
 import com.jayanth.jmoney.wear.presentation.utils.formatCurrency
 
 data class TransactionFormData(
@@ -95,6 +97,36 @@ fun TransactionForm(
         )
         RemoteInputIntentHelper.putRemoteInputsExtra(intent, remoteInputs)
         descInputLauncher.launch(intent)
+    }
+
+    // Voice quick-entry launcher (parses e.g. "Coffee 180" locally via VoiceExpenseParser)
+    val voiceInputLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        val results = RemoteInput.getResultsFromIntent(result.data)
+        val spoken = results?.getCharSequence("voice_entry")?.toString()
+        if (!spoken.isNullOrBlank()) {
+            val parsed = VoiceExpenseParser.parse(spoken)
+            if (parsed != null) {
+                amount = parsed.amount
+                if (parsed.keyword.isNotBlank()) {
+                    description = parsed.keyword
+                }
+            } else {
+                Toast.makeText(context, "Say an amount, e.g. \"Coffee 180\"", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    val launchVoiceInput = {
+        val intent = RemoteInputIntentHelper.createActionRemoteInputIntent()
+        val remoteInputs = listOf(
+            RemoteInput.Builder("voice_entry")
+                .setLabel("Say e.g. Coffee 180")
+                .build()
+        )
+        RemoteInputIntentHelper.putRemoteInputsExtra(intent, remoteInputs)
+        voiceInputLauncher.launch(intent)
     }
     
     BackHandler(onBack = onCancel)
@@ -245,15 +277,21 @@ fun TransactionForm(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 8.dp),
-                            horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterHorizontally)
+                                .padding(horizontal = 4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally)
                         ) {
                             ExpressiveButton(
                                 onClick = onCancel,
                                 icon = Icons.Filled.Clear,
                                 isPrimary = false,
                                 isError = true,
-                                size = 52.dp
+                                size = 48.dp
+                            )
+                            ExpressiveButton(
+                                onClick = { launchVoiceInput() },
+                                icon = Icons.Filled.Mic,
+                                isPrimary = false,
+                                size = 48.dp
                             )
                             ExpressiveButton(
                                 onClick = {
@@ -273,7 +311,7 @@ fun TransactionForm(
                                 },
                                 icon = Icons.Filled.Check,
                                 isPrimary = true,
-                                size = 52.dp
+                                size = 48.dp
                             )
                         }
                     }

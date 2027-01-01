@@ -53,18 +53,17 @@ class BudgetsViewModel @Inject constructor(
         flowOf(BudgetsState(isLoading = false))
     } else {
         val today = LocalDate.now()
-        val monthStart = today.withDayOfMonth(1)
-        val monthEnd = today.withDayOfMonth(today.lengthOfMonth())
+        val yearStart = LocalDate.of(today.year, 1, 1)
+        val yearEnd = LocalDate.of(today.year, 12, 31)
 
-        // Elapsed month calculations
+        // Elapsed month calculations (fallback baseline)
         val daysInMonth = today.lengthOfMonth()
         val currentDay = today.dayOfMonth
-        val remainingDays = daysInMonth - currentDay + 1
         val todayProgress = (currentDay.toDouble() / daysInMonth.toDouble()) * 100.0
 
         combine(
             budgetDao.getBudgetsFlow(userId),
-            transactionDao.getTransactionsForDateRangeFlow(userId, monthStart.toString(), monthEnd.toString()),
+            transactionDao.getTransactionsForDateRangeFlow(userId, yearStart.toString(), yearEnd.toString()),
             syncRepository.syncState
         ) { budgets, transactions, syncState ->
             val enrichedList = budgets.map { budget ->
@@ -74,8 +73,22 @@ class BudgetsViewModel @Inject constructor(
                     emptyList()
                 }
 
+                val period = com.jayanth.jmoney.wear.presentation.utils.BudgetPeriodCalculator.activePeriod(
+                    interval = budget.interval,
+                    startDateStr = budget.startDate,
+                    today = today
+                )
+                val pStart = period.startDate.toString()
+                val pEnd = period.endDate.toString()
+                val remainingDays = (java.time.temporal.ChronoUnit.DAYS.between(today, period.endDate) + 1).toInt().coerceAtLeast(1)
+
                 val spent = transactions
-                    .filter { it.type == "Expense" && it.categoryId in categoryIds }
+                    .filter {
+                        it.type == "Expense" &&
+                            it.categoryId in categoryIds &&
+                            it.date >= pStart &&
+                            it.date <= pEnd
+                    }
                     .sumOf { it.amount }
 
                 val remaining = budget.amount - spent
@@ -85,10 +98,10 @@ class BudgetsViewModel @Inject constructor(
                 // React Native matching advice text logic
                 val advice = if (isOverspent) {
                     val overspentVal = spent - budget.amount
-                    "Overspent ₹${String.format("%.0f", overspentVal)}"
+                    "Overspent ₹${String.format(java.util.Locale.US, "%.0f", overspentVal)}"
                 } else {
-                    val perDay = if (remainingDays > 0) remaining / remainingDays else remaining
-                    "You can spend ₹${String.format("%.0f", perDay)}/day for $remainingDays more days"
+                    val perDay = remaining / remainingDays
+                    "You can spend ₹${String.format(java.util.Locale.US, "%.0f", perDay)}/day for $remainingDays more days"
                 }
 
                 BudgetSpendingItem(

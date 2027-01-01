@@ -93,8 +93,22 @@ data class GoalEntity(
     val logo: String?,
     @ColumnInfo(name = "goal_amount") val goalAmount: Double,
     @ColumnInfo(name = "current_amount") val currentAmount: Double,
+    @ColumnInfo(name = "target_date") val targetDate: String? = null,
     @ColumnInfo(name = "user_id") val userId: String,
     @ColumnInfo(name = "sync_status") val syncStatus: Int = 0,
+    val deleted: Int = 0
+)
+
+@Entity(tableName = "goal_contributions")
+data class GoalContributionEntity(
+    @PrimaryKey val id: String,
+    @ColumnInfo(name = "goal_id") val goalId: String,
+    @ColumnInfo(name = "user_id") val userId: String,
+    val amount: Double,
+    val note: String?,
+    val date: String,
+    @ColumnInfo(name = "created_at") val createdAt: String?,
+    @ColumnInfo(name = "sync_status") val syncStatus: Int = 1,
     val deleted: Int = 0
 )
 

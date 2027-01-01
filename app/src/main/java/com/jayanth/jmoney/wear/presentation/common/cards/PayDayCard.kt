@@ -86,7 +86,7 @@ fun PayDayCard(
                 }
                 Text(
                     text = remainingDays.toString(),
-                    style = MaterialTheme.typography.titleMedium,
+                    style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
                     color = MaterialTheme.colorScheme.onSurface
                 )
             }

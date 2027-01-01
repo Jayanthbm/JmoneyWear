@@ -58,11 +58,15 @@ class GoalTileConfigActivity : ComponentActivity() {
 
         setContent {
             JmoneyTheme {
-                val userId = authRepository.getCurrentUserId() ?: ""
+                var userId by remember { mutableStateOf(authRepository.getCurrentUserId() ?: "") }
                 var goals by remember { mutableStateOf<List<GoalEntity>>(emptyList()) }
                 var isLoading by remember { mutableStateOf(true) }
 
-                LaunchedEffect(userId) {
+                LaunchedEffect(Unit) {
+                    if (userId.isEmpty()) {
+                        authRepository.autoLogin()
+                        userId = authRepository.getCurrentUserId() ?: ""
+                    }
                     if (userId.isNotEmpty()) {
                         goals = goalDao.getGoals(userId)
                     }

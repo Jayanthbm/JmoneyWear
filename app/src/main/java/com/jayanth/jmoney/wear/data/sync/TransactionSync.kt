@@ -153,12 +153,16 @@ class TransactionSync @Inject constructor(
         // Do not touch the local snapshot until every remote page has been fetched
         // and decoded successfully. Preserve pending local edits and tombstones.
         db.withTransaction {
+            val pendingLocalChanges = transactionDao.getUnsyncedTransactions(userId)
             if (!isPartial) {
-                val pendingLocalChanges = transactionDao.getUnsyncedTransactions(userId)
                 transactionDao.deleteAllForUser(userId)
                 transactionDao.insertOrReplace(mergeRemoteTransactionsWithPendingChanges(remoteEntities, pendingLocalChanges))
             } else if (remoteEntities.isNotEmpty()) {
-                transactionDao.insertOrReplace(remoteEntities)
+                val pendingIds = pendingLocalChanges.map { it.id }.toSet()
+                val safeRemote = remoteEntities.filterNot { it.id in pendingIds }
+                if (safeRemote.isNotEmpty()) {
+                    transactionDao.insertOrReplace(safeRemote)
+                }
             }
         }
     }

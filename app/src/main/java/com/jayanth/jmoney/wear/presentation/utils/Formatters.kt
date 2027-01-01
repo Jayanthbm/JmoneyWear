@@ -6,13 +6,14 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 fun formatCurrency(amount: Double): String {
-    val isInteger = amount % 1.0 == 0.0
+    val normalized = if (kotlin.math.abs(amount) < 0.005) 0.0 else amount
+    val isInteger = normalized % 1.0 == 0.0
     val formatter = NumberFormat.getNumberInstance(Locale.US).apply {
         minimumFractionDigits = if (isInteger) 0 else 2
         maximumFractionDigits = 2
         isGroupingUsed = false
     }
-    val formatted = formatter.format(amount)
+    val formatted = formatter.format(normalized)
     val decimalIndex = formatted.indexOf('.')
     val integerPart = if (decimalIndex >= 0) formatted.substring(0, decimalIndex) else formatted
     val fractionPart = if (decimalIndex >= 0) formatted.substring(decimalIndex) else ""

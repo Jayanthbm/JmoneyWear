@@ -48,7 +48,7 @@ fun MetricCard(
         Spacer(modifier = Modifier.height(2.dp))
         Text(
             text = value,
-            style = MaterialTheme.typography.titleLarge
+            style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum")
         )
     }
 }

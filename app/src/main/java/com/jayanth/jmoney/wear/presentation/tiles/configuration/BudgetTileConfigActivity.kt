@@ -60,11 +60,15 @@ class BudgetTileConfigActivity : ComponentActivity() {
 
         setContent {
             JmoneyTheme {
-                val userId = authRepository.getCurrentUserId() ?: ""
+                var userId by remember { mutableStateOf(authRepository.getCurrentUserId() ?: "") }
                 var budgets by remember { mutableStateOf<List<BudgetEntity>>(emptyList()) }
                 var isLoading by remember { mutableStateOf(true) }
 
-                LaunchedEffect(userId) {
+                LaunchedEffect(Unit) {
+                    if (userId.isEmpty()) {
+                        authRepository.autoLogin()
+                        userId = authRepository.getCurrentUserId() ?: ""
+                    }
                     if (userId.isNotEmpty()) {
                         budgets = budgetDao.getBudgets(userId)
                     }

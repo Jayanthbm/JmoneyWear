@@ -6,12 +6,13 @@ import androidx.lifecycle.viewModelScope
 import com.jayanth.jmoney.wear.data.repository.AuthRepository
 import com.jayanth.jmoney.wear.data.repository.SyncRepository
 import com.jayanth.jmoney.wear.data.repository.SyncState
+import com.jayanth.jmoney.wear.data.work.SyncScheduler
 import com.jayanth.jmoney.wear.data.work.TileUpdateHelper
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -31,9 +32,7 @@ class SettingsViewModel @Inject constructor(
     @ApplicationContext private val context: Context
 ) : ViewModel() {
 
-    val settingsState: StateFlow<SettingsState> = combine(
-        syncRepository.syncState
-    ) { (syncState) ->
+    val settingsState: StateFlow<SettingsState> = syncRepository.syncState.map { syncState ->
         SettingsState(
             userEmail = authRepository.getCurrentUserEmail(),
             lastSyncTimestamp = syncRepository.getLastSyncTimestamp(),
@@ -65,7 +64,9 @@ class SettingsViewModel @Inject constructor(
 
     fun signOut() {
         viewModelScope.launch {
+            SyncScheduler.cancel(context)
             authRepository.signOut()
+            TileUpdateHelper.requestAllTileUpdates(context)
         }
     }
 }

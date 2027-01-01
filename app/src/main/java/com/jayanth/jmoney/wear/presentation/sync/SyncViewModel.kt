@@ -28,15 +28,20 @@ class SyncViewModel @Inject constructor(
     fun startSyncIfNeeded() {
         viewModelScope.launch {
             if (!syncRepository.hasSyncedBefore()) {
-                syncRepository.runFullSync()
+                val result = syncRepository.runFullSync()
+                if (result.isSuccess) {
+                    TileUpdateHelper.requestAllTileUpdates(context)
+                }
             }
         }
     }
 
     fun forceFullSync() {
         viewModelScope.launch {
-            syncRepository.runFullSync()
-            TileUpdateHelper.requestAllTileUpdates(context)
+            val result = syncRepository.runFullSync()
+            if (result.isSuccess) {
+                TileUpdateHelper.requestAllTileUpdates(context)
+            }
         }
     }
 }

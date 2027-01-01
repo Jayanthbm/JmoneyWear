@@ -4,40 +4,24 @@ import android.content.Context
 import androidx.room.withTransaction
 import com.jayanth.jmoney.wear.data.database.AppDatabase
 import com.jayanth.jmoney.wear.data.database.BudgetDao
-import com.jayanth.jmoney.wear.data.database.BudgetEntity
 import com.jayanth.jmoney.wear.data.database.CategoryDao
-import com.jayanth.jmoney.wear.data.database.CategoryEntity
+import com.jayanth.jmoney.wear.data.database.GoalContributionDao
 import com.jayanth.jmoney.wear.data.database.GoalDao
-import com.jayanth.jmoney.wear.data.database.GoalEntity
 import com.jayanth.jmoney.wear.data.database.PayeeDao
-import com.jayanth.jmoney.wear.data.database.PayeeEntity
 import com.jayanth.jmoney.wear.data.database.QuickTransactionDao
-import com.jayanth.jmoney.wear.data.database.QuickTransactionEntity
 import com.jayanth.jmoney.wear.data.database.TransactionDao
-import com.jayanth.jmoney.wear.data.database.TransactionEntity
 import com.jayanth.jmoney.wear.data.database.TransactionGroupDao
-import com.jayanth.jmoney.wear.data.database.TransactionGroupEntity
-import com.jayanth.jmoney.wear.data.network.dto.SupabaseBudget
-import com.jayanth.jmoney.wear.data.network.dto.SupabaseCategory
-import com.jayanth.jmoney.wear.data.network.dto.SupabaseGoal
-import com.jayanth.jmoney.wear.data.network.dto.SupabaseGroup
-import com.jayanth.jmoney.wear.data.network.dto.SupabasePayee
-import com.jayanth.jmoney.wear.data.network.dto.SupabaseQuickTransaction
-import com.jayanth.jmoney.wear.data.network.dto.SupabaseTransaction
 import com.jayanth.jmoney.wear.data.sync.*
 import dagger.hilt.android.qualifiers.ApplicationContext
-import io.github.jan.supabase.SupabaseClient
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
 
 @Singleton
 class SyncRepositoryImpl @Inject constructor(
-    private val supabaseClient: SupabaseClient,
     private val authRepository: AuthRepository,
     private val db: AppDatabase,
     private val transactionDao: TransactionDao,
@@ -46,6 +30,7 @@ class SyncRepositoryImpl @Inject constructor(
     private val quickTransactionDao: QuickTransactionDao,
     private val budgetDao: BudgetDao,
     private val goalDao: GoalDao,
+    private val goalContributionDao: GoalContributionDao,
     private val groupDao: TransactionGroupDao,
     private val transactionSync: TransactionSync,
     private val categorySync: CategorySync,
@@ -129,6 +114,7 @@ class SyncRepositoryImpl @Inject constructor(
                     payeeDao.deleteAllForUser(userId)
                     quickTransactionDao.deleteAllForUser(userId)
                     budgetDao.deleteAllForUser(userId)
+                    goalContributionDao.deleteAllForUser(userId)
                     goalDao.deleteAllForUser(userId)
                     groupDao.deleteAllForUser(userId)
                 }
@@ -154,13 +140,14 @@ class SyncRepositoryImpl @Inject constructor(
     }
 
     private suspend fun pushLocalChanges(userId: String) {
-        transactionSync.pushLocalChanges(userId)
+        // Push parent lookup tables before transactions to prevent foreign-key violations.
         categorySync.pushLocalChanges(userId)
         payeeSync.pushLocalChanges(userId)
         transactionGroupSync.pushLocalChanges(userId)
+        quickTransactionSync.pushLocalChanges(userId)
         budgetSync.pushLocalChanges(userId)
         goalSync.pushLocalChanges(userId)
-        quickTransactionSync.pushLocalChanges(userId)
+        transactionSync.pushLocalChanges(userId)
     }
 
 }

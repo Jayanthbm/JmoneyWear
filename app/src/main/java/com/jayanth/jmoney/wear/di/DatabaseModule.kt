@@ -5,6 +5,7 @@ import androidx.room.Room
 import com.jayanth.jmoney.wear.data.database.AppDatabase
 import com.jayanth.jmoney.wear.data.database.BudgetDao
 import com.jayanth.jmoney.wear.data.database.CategoryDao
+import com.jayanth.jmoney.wear.data.database.GoalContributionDao
 import com.jayanth.jmoney.wear.data.database.GoalDao
 import com.jayanth.jmoney.wear.data.database.PayeeDao
 import com.jayanth.jmoney.wear.data.database.QuickTransactionDao
@@ -30,7 +31,9 @@ object DatabaseModule {
             context,
             AppDatabase::class.java,
             "jmoney.db"
-        ).build()
+        )
+            .addMigrations(AppDatabase.MIGRATION_1_2)
+            .build()
     }
 
     @Provides
@@ -50,6 +53,9 @@ object DatabaseModule {
 
     @Provides
     fun provideGoalDao(db: AppDatabase): GoalDao = db.goalDao()
+
+    @Provides
+    fun provideGoalContributionDao(db: AppDatabase): GoalContributionDao = db.goalContributionDao()
 
     @Provides
     fun provideGroupDao(db: AppDatabase): TransactionGroupDao = db.groupDao()

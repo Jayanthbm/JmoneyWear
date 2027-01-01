@@ -107,13 +107,50 @@ fun NumericKeypad(
                 )
             }
 
-            // Display current value
+            // Display current value with tabular digits
             Text(
                 text = if (displayValue.isEmpty()) "0" else displayValue,
-                style = MaterialTheme.typography.titleMedium,
+                style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
                 color = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.padding(vertical = 1.dp)
             )
+
+            // Quick amount stepper pills for one-handed entry on Galaxy Watch Ultra
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(SPACING),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                listOf(50, 100, 500).forEach { step ->
+                    Button(
+                        onClick = {
+                            val current = displayValue.toDoubleOrNull() ?: 0.0
+                            val updated = current + step
+                            displayValue = if (updated % 1.0 == 0.0) {
+                                updated.toLong().toString()
+                            } else {
+                                updated.toString()
+                            }
+                            onValueChange(updated)
+                        },
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(22.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                            contentColor = MaterialTheme.colorScheme.primary
+                        )
+                    ) {
+                        Text(
+                            text = "+$step",
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontSize = 10.sp,
+                                fontFeatureSettings = "tnum"
+                            ),
+                            maxLines = 1
+                        )
+                    }
+                }
+            }
 
             // Keypad number grid (1-2-3 / 4-5-6 / 7-8-9)
             val numberRows = listOf(

@@ -119,7 +119,7 @@ fun GoalsScreen(
                     }
 
                     ExpressiveCard(
-                        onClick = {}
+                        onClick = { viewModel.toggleGoalExpanded(item.goal.id) }
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
@@ -151,7 +151,7 @@ fun GoalsScreen(
                                 )
                                 Text(
                                     text = formatCurrency(item.goal.currentAmount),
-                                    style = MaterialTheme.typography.bodyMedium,
+                                    style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
                                     color = Color(0xFF4ADE80) // Green saved amount
                                 )
                             }
@@ -163,7 +163,7 @@ fun GoalsScreen(
                                 )
                                 Text(
                                     text = formatCurrency(item.goal.goalAmount),
-                                    style = MaterialTheme.typography.bodyMedium
+                                    style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum")
                                 )
                             }
                         }
@@ -181,9 +181,17 @@ fun GoalsScreen(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
+                            val pct = Math.round(item.progressPercentage)
+                            val milestoneLabel = when {
+                                pct >= 100 -> "100% 🎉"
+                                pct >= 75 -> "75% milestone"
+                                pct >= 50 -> "50% milestone"
+                                pct >= 25 -> "25% milestone"
+                                else -> null
+                            }
                             Text(
-                                text = "${Math.round(item.progressPercentage)}% Saved",
-                                style = MaterialTheme.typography.labelSmall,
+                                text = "$pct% Saved${if (milestoneLabel != null) " · $milestoneLabel" else ""}",
+                                style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
                                 color = progressColor
                             )
                             Text(
@@ -191,6 +199,37 @@ fun GoalsScreen(
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
+                        }
+
+                        if (state.expandedGoalId == item.goal.id) {
+                            Spacer(modifier = Modifier.height(6.dp))
+                            if (state.selectedContributions.isEmpty()) {
+                                Text(
+                                    text = "No contributions yet",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            } else {
+                                state.selectedContributions.forEach { contrib ->
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        Text(
+                                            text = contrib.note?.takeIf { it.isNotBlank() } ?: contrib.date,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 1,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        Text(
+                                            text = "+${formatCurrency(contrib.amount)}",
+                                            style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                                            color = Color(0xFF4ADE80)
+                                        )
+                                    }
+                                }
+                            }
                         }
                     }
                 }

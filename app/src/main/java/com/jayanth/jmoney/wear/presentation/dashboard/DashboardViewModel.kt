@@ -1,5 +1,7 @@
 package com.jayanth.jmoney.wear.presentation.dashboard
 
+import android.content.Context
+import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.jayanth.jmoney.wear.data.database.CategoryDao
@@ -13,7 +15,9 @@ import com.jayanth.jmoney.wear.data.database.TransactionEntity
 import com.jayanth.jmoney.wear.data.repository.AuthRepository
 import com.jayanth.jmoney.wear.data.repository.SyncRepository
 import com.jayanth.jmoney.wear.data.repository.SyncState
+import com.jayanth.jmoney.wear.data.work.TileUpdateHelper
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -65,7 +69,9 @@ class DashboardViewModel @Inject constructor(
     private val categoryDao: CategoryDao,
     private val payeeDao: PayeeDao,
     private val quickTransactionDao: QuickTransactionDao,
-    private val syncRepository: SyncRepository
+    private val syncRepository: SyncRepository,
+    @Suppress("INAPPLICABLE_JVM_NAME")
+    @ApplicationContext private val context: Context
 ) : ViewModel() {
 
     private val userId = authRepository.getCurrentUserId() ?: ""
@@ -196,13 +202,24 @@ class DashboardViewModel @Inject constructor(
                 updatedAt = Instant.now().toString()
             )
             transactionDao.insertOrReplace(listOf(newTx))
-            syncRepository.runPartialSync()
+            TileUpdateHelper.requestAllTileUpdates(context)
+            val result = syncRepository.runPartialSync()
+            if (result.isFailure) {
+                Log.w("DashboardViewModel", "Post-save partial sync failed", result.exceptionOrNull())
+            } else {
+                TileUpdateHelper.requestAllTileUpdates(context)
+            }
         }
     }
 
     fun syncNow() {
         viewModelScope.launch {
-            syncRepository.runPartialSync()
+            val result = syncRepository.runPartialSync()
+            if (result.isSuccess) {
+                TileUpdateHelper.requestAllTileUpdates(context)
+            } else {
+                Log.w("DashboardViewModel", "Manual partial sync failed", result.exceptionOrNull())
+            }
         }
     }
 }

@@ -211,8 +211,8 @@ interface BudgetDao {
         if (getById(snapshot.id) == snapshot) delete(snapshot.id)
     }
 
-    @Query("UPDATE budgets SET deleted = 1, sync_status = 1 WHERE id = :id")
-    suspend fun softDelete(id: String)
+    @Query("UPDATE budgets SET deleted = 1, sync_status = 1 WHERE id = :id AND user_id = :userId")
+    suspend fun softDelete(id: String, userId: String)
 
     @Query("DELETE FROM budgets WHERE user_id = :userId")
     suspend fun deleteAllForUser(userId: String)
@@ -251,10 +251,34 @@ interface GoalDao {
         if (getById(snapshot.id) == snapshot) delete(snapshot.id)
     }
 
-    @Query("UPDATE goals SET deleted = 1, sync_status = 1 WHERE id = :id")
-    suspend fun softDelete(id: String)
+    @Query("UPDATE goals SET deleted = 1, sync_status = 1 WHERE id = :id AND user_id = :userId")
+    suspend fun softDelete(id: String, userId: String)
 
     @Query("DELETE FROM goals WHERE user_id = :userId")
+    suspend fun deleteAllForUser(userId: String)
+}
+
+@Dao
+interface GoalContributionDao {
+    @Query("SELECT * FROM goal_contributions WHERE goal_id = :goalId AND user_id = :userId AND deleted = 0 ORDER BY date DESC, created_at DESC")
+    fun getContributionsForGoalFlow(goalId: String, userId: String): Flow<List<GoalContributionEntity>>
+
+    @Query("SELECT * FROM goal_contributions WHERE user_id = :userId AND sync_status = 1")
+    suspend fun getUnsynced(userId: String): List<GoalContributionEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertOrReplace(contributions: List<GoalContributionEntity>)
+
+    @Query("UPDATE goal_contributions SET sync_status = :status WHERE id = :id AND user_id = :userId")
+    suspend fun updateSyncStatus(id: String, userId: String, status: Int)
+
+    @Query("DELETE FROM goal_contributions WHERE id = :id AND user_id = :userId")
+    suspend fun delete(id: String, userId: String)
+
+    @Query("DELETE FROM goal_contributions WHERE user_id = :userId AND sync_status = 0")
+    suspend fun deleteSyncedForUser(userId: String)
+
+    @Query("DELETE FROM goal_contributions WHERE user_id = :userId")
     suspend fun deleteAllForUser(userId: String)
 }
 

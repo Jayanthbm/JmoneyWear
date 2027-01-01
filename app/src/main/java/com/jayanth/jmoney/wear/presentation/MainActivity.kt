@@ -35,7 +35,6 @@ import com.jayanth.jmoney.wear.presentation.goals.GoalsScreen
 import com.jayanth.jmoney.wear.presentation.settings.SettingsScreen
 import com.jayanth.jmoney.wear.presentation.dashboard.DashboardScreen
 import com.jayanth.jmoney.wear.presentation.transactions.TransactionsScreen
-import com.jayanth.jmoney.wear.presentation.dashboard.DashboardViewModel
 import com.jayanth.jmoney.wear.presentation.sync.SyncScreen
 import com.jayanth.jmoney.wear.presentation.theme.JmoneyTheme
 import com.jayanth.jmoney.wear.data.repository.SyncRepository
@@ -89,9 +88,9 @@ fun WearApp(
         AppScaffold {
             val authState by loginViewModel.authState.collectAsState()
             val session by loginViewModel.sessionFlow.collectAsState()
-            var hasSynced by remember { mutableStateOf(true) } // Default to true while loading
+            var hasSynced by remember { mutableStateOf<Boolean?>(null) }
 
-            LaunchedEffect(authState, hasSynced) {
+            LaunchedEffect(authState) {
                 if (authState is AuthState.Authenticated) {
                     hasSynced = syncRepository.hasSyncedBefore()
                 }
@@ -100,7 +99,9 @@ fun WearApp(
             val isAuthenticated = authState is AuthState.Authenticated && session != null
             when {
                 isAuthenticated -> {
-                    if (!hasSynced) {
+                    if (hasSynced == null) {
+                        com.jayanth.jmoney.wear.presentation.common.loading.LoadingIndicator()
+                    } else if (hasSynced == false) {
                         SyncScreen(
                             onSyncSuccess = {
                                 hasSynced = true

@@ -1,5 +1,6 @@
 package com.jayanth.jmoney.wear.data.repository
 
+import android.util.Log
 import com.jayanth.jmoney.wear.data.storage.SecureStorage
 import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.auth.auth
@@ -8,6 +9,7 @@ import io.github.jan.supabase.auth.status.SessionStatus
 import io.github.jan.supabase.auth.user.UserSession
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -25,24 +27,32 @@ class AuthRepositoryImpl @Inject constructor(
     private val _sessionFlow = MutableStateFlow<UserSession?>(null)
     override val sessionFlow: StateFlow<UserSession?> = _sessionFlow.asStateFlow()
 
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val json = Json { ignoreUnknownKeys = true }
+
+    @Volatile
+    private var hasAttemptedAutoLogin = false
+
     init {
-        // Collect session status from Supabase to update our local session flow and storage
-        CoroutineScope(Dispatchers.Main).launch {
+        scope.launch {
             supabaseClient.auth.sessionStatus.collect { status ->
                 when (status) {
                     is SessionStatus.Authenticated -> {
                         val session = status.session
                         _sessionFlow.value = session
                         try {
-                            val json = Json.encodeToString(UserSession.serializer(), session)
-                            secureStorage.saveSessionJson(json)
+                            val encoded = json.encodeToString(UserSession.serializer(), session)
+                            secureStorage.saveSessionJson(encoded)
                         } catch (e: Exception) {
-                            e.printStackTrace()
+                            Log.e(TAG, "Failed to save session JSON", e)
                         }
                     }
                     is SessionStatus.NotAuthenticated -> {
-                        _sessionFlow.value = null
-                        secureStorage.clearSession()
+                        // Do not wipe stored session before autoLogin() has had a chance to import it.
+                        if (hasAttemptedAutoLogin || _sessionFlow.value != null) {
+                            _sessionFlow.value = null
+                            secureStorage.clearSession()
+                        }
                     }
                     else -> {}
                 }
@@ -60,24 +70,29 @@ class AuthRepositoryImpl @Inject constructor(
     }
 
     override suspend fun signOut(): Result<Unit> {
-        return runCatching {
-            supabaseClient.auth.signOut()
+        return try {
+            val remoteResult = runCatching { supabaseClient.auth.signOut() }
+            if (remoteResult.isFailure) {
+                Log.w(TAG, "Remote sign-out failed; clearing local session anyway.", remoteResult.exceptionOrNull())
+            }
+            Result.success(Unit)
+        } finally {
             _sessionFlow.value = null
             secureStorage.clearSession()
         }
     }
 
     override suspend fun autoLogin(): Boolean {
-        // 1. Check if we have a saved session in secure storage
+        hasAttemptedAutoLogin = true
         val savedSessionJson = secureStorage.getSessionJson()
         if (!savedSessionJson.isNullOrBlank()) {
             try {
-                val session = Json.decodeFromString(UserSession.serializer(), savedSessionJson)
+                val session = json.decodeFromString(UserSession.serializer(), savedSessionJson)
                 supabaseClient.auth.importSession(session)
                 _sessionFlow.value = session
                 return true
             } catch (e: Exception) {
-                e.printStackTrace()
+                Log.e(TAG, "Failed to restore saved session", e)
                 secureStorage.clearSession()
             }
         }
@@ -90,5 +105,9 @@ class AuthRepositoryImpl @Inject constructor(
 
     override fun getCurrentUserId(): String? {
         return _sessionFlow.value?.user?.id
+    }
+
+    companion object {
+        private const val TAG = "AuthRepository"
     }
 }
