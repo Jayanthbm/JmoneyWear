@@ -48,6 +48,14 @@ android {
 
         buildConfigField("String", "DEV_EMAIL", "\"$devEmail\"")
         buildConfigField("String", "DEV_PASSWORD", "\"$devPassword\"")
+
+        ndk {
+            abiFilters += "arm64-v8a"
+        }
+    }
+
+    androidResources {
+        localeFilters += "en"
     }
 
     buildTypes {
