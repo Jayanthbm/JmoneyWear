@@ -93,7 +93,10 @@ class TransactionSync @Inject constructor(
     suspend fun syncRemoteChanges(userId: String, isPartial: Boolean) {
         var lastTid = 0
         if (isPartial) {
-            lastTid = transactionDao.getMaxTid(userId) ?: 0
+            val maxTid = transactionDao.getMaxTid(userId) ?: 0
+            // Look back 200 rows so out-of-order server TIDs (e.g. an older sequence ID
+            // committing after a newer one) are not permanently skipped by partial sync.
+            lastTid = (maxTid - 200).coerceAtLeast(0)
         }
 
         val remoteEntities = fetchCompleteRemoteSnapshot(pageSize = 1000) { offset, pageSize ->

@@ -18,8 +18,12 @@ import com.jayanth.jmoney.wear.data.repository.SyncState
 import com.jayanth.jmoney.wear.data.work.TileUpdateHelper
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
@@ -75,6 +79,10 @@ class DashboardViewModel @Inject constructor(
 ) : ViewModel() {
 
     private val userId = authRepository.getCurrentUserId() ?: ""
+
+    private val _lastAddedTx = MutableStateFlow<TransactionEntity?>(null)
+    val lastAddedTx: StateFlow<TransactionEntity?> = _lastAddedTx.asStateFlow()
+    private var undoClearJob: Job? = null
 
     val dashboardState: StateFlow<DashboardState> = if (userId.isEmpty()) {
         flowOf(DashboardState())
@@ -202,6 +210,12 @@ class DashboardViewModel @Inject constructor(
                 updatedAt = Instant.now().toString()
             )
             transactionDao.insertOrReplace(listOf(newTx))
+            _lastAddedTx.value = newTx
+            undoClearJob?.cancel()
+            undoClearJob = viewModelScope.launch {
+                delay(10_000L)
+                _lastAddedTx.value = null
+            }
             TileUpdateHelper.requestAllTileUpdates(context)
             val result = syncRepository.runPartialSync()
             if (result.isFailure) {
@@ -212,13 +226,35 @@ class DashboardViewModel @Inject constructor(
         }
     }
 
+    fun undoLastTransaction() {
+        val tx = _lastAddedTx.value ?: return
+        if (userId.isEmpty()) return
+        undoClearJob?.cancel()
+        _lastAddedTx.value = null
+        viewModelScope.launch {
+            transactionDao.softDelete(tx.id, userId)
+            TileUpdateHelper.requestAllTileUpdates(context)
+            val result = syncRepository.runPartialSync()
+            if (result.isFailure) {
+                Log.w("DashboardViewModel", "Undo partial sync failed", result.exceptionOrNull())
+            } else {
+                TileUpdateHelper.requestAllTileUpdates(context)
+            }
+        }
+    }
+
+    fun dismissUndoBanner() {
+        undoClearJob?.cancel()
+        _lastAddedTx.value = null
+    }
+
     fun syncNow() {
         viewModelScope.launch {
-            val result = syncRepository.runPartialSync()
+            val result = syncRepository.runFullSync()
             if (result.isSuccess) {
                 TileUpdateHelper.requestAllTileUpdates(context)
             } else {
-                Log.w("DashboardViewModel", "Manual partial sync failed", result.exceptionOrNull())
+                Log.w("DashboardViewModel", "Manual full sync failed", result.exceptionOrNull())
             }
         }
     }

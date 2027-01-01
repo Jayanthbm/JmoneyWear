@@ -9,7 +9,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -90,6 +92,7 @@ fun DashboardScreen(
     onOverlayStateChanged: (isOpen: Boolean) -> Unit = {}
 ) {
     val state by viewModel.dashboardState.collectAsState()
+    val lastAddedTx by viewModel.lastAddedTx.collectAsState()
     val listState = rememberTransformingLazyColumnState()
     val quickTxsListState = rememberTransformingLazyColumnState()
     val context = LocalContext.current
@@ -569,13 +572,52 @@ fun DashboardScreen(
                     )
                     showTransactionFormOverlay = false
                     val displayLabel = activeQuickTxItem?.template?.name ?: formData.category?.name ?: "Transaction"
-                    Toast.makeText(context, "Logged ${formatCurrency(formData.amount)} under $displayLabel", Toast.LENGTH_LONG).show()
+                    activeQuickTxItem = null
+                    Toast.makeText(context, "Logged ${formatCurrency(formData.amount)} under $displayLabel", Toast.LENGTH_SHORT).show()
                 },
                 onCancel = {
                     showTransactionFormOverlay = false
                     activeQuickTxItem = null
                 }
             )
+        }
+
+        // Quick Undo Banner (10s after adding an entry on Watch)
+        if (lastAddedTx != null && !showTransactionFormOverlay && !showQuickTransactionsOverlay) {
+            val undoTx = lastAddedTx!!
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(bottom = 26.dp, start = 24.dp, end = 24.dp),
+                contentAlignment = Alignment.BottomCenter
+            ) {
+                Row(
+                    modifier = Modifier
+                        .background(
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            shape = RoundedCornerShape(24.dp)
+                        )
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        text = formatCurrency(undoTx.amount),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Button(
+                        onClick = {
+                            viewModel.undoLastTransaction()
+                            Toast.makeText(context, "Entry undone", Toast.LENGTH_SHORT).show()
+                        },
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
+                        modifier = Modifier.height(28.dp)
+                    ) {
+                        Text("Undo", style = MaterialTheme.typography.labelSmall)
+                    }
+                }
+            }
         }
     }
 }
