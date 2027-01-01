@@ -1,5 +1,6 @@
 package com.jayanth.jmoney.wear.di
 
+import com.jayanth.jmoney.wear.BuildConfig
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -16,15 +17,15 @@ import javax.inject.Singleton
 @InstallIn(SingletonComponent::class)
 object NetworkModule {
 
-    private const val SUPABASE_URL = "https://zmhdqtwquiznsplclwse.supabase.co"
-    private const val SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InptaGRxdHdxdWl6bnNwbGNsd3NlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NDM1OTk0MzYsImV4cCI6MjA1OTE3NTQzNn0.ypGAundMU_FojEJ-Rc68wYI-XAi_KgVDVWA2DBeDp6c"
-
     @Provides
     @Singleton
     fun provideSupabaseClient(): SupabaseClient {
+        require(BuildConfig.SUPABASE_URL.isNotBlank() && BuildConfig.SUPABASE_ANON_KEY.isNotBlank()) {
+            "Missing supabase.url or supabase.anonKey in local.properties"
+        }
         return createSupabaseClient(
-            supabaseUrl = SUPABASE_URL,
-            supabaseKey = SUPABASE_ANON_KEY
+            supabaseUrl = BuildConfig.SUPABASE_URL,
+            supabaseKey = BuildConfig.SUPABASE_ANON_KEY
         ) {
             defaultSerializer = KotlinXSerializer(
                 Json {

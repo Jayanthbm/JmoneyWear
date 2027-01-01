@@ -49,6 +49,12 @@ android {
         buildConfigField("String", "DEV_EMAIL", "\"$devEmail\"")
         buildConfigField("String", "DEV_PASSWORD", "\"$devPassword\"")
 
+        val supabaseUrl = localProperties.getProperty("supabase.url") ?: ""
+        val supabaseAnonKey = localProperties.getProperty("supabase.anonKey") ?: ""
+
+        buildConfigField("String", "SUPABASE_URL", "\"$supabaseUrl\"")
+        buildConfigField("String", "SUPABASE_ANON_KEY", "\"$supabaseAnonKey\"")
+
         ndk {
             abiFilters += "armeabi-v7a"
         }
