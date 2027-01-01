@@ -136,39 +136,72 @@ fun DashboardScreen(
             } else {
                 try {
                     val locationManager = context.getSystemService(android.content.Context.LOCATION_SERVICE) as android.location.LocationManager
-                    
-                    // Get last known location first (fast fallback)
-                    val lastKnown = if (context.checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED ||
-                        context.checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED) {
-                        locationManager.getLastKnownLocation(android.location.LocationManager.GPS_PROVIDER)
-                            ?: locationManager.getLastKnownLocation(android.location.LocationManager.NETWORK_PROVIDER)
-                            ?: locationManager.getLastKnownLocation(android.location.LocationManager.PASSIVE_PROVIDER)
-                    } else null
-                    if (lastKnown != null && (System.currentTimeMillis() - lastKnown.time) < 15 * 60 * 1000) {
-                        currentLocation = lastKnown
-                    }
+                    val hasPermission = context.checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED ||
+                        context.checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED
 
-                    // Request a fresh location asynchronously (API 30+)
-                    if (context.checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED ||
-                        context.checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED) {
-                        val provider = if (locationManager.isProviderEnabled(android.location.LocationManager.GPS_PROVIDER)) {
-                            android.location.LocationManager.GPS_PROVIDER
+                    if (hasPermission) {
+                        val isLocationOn = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) {
+                            locationManager.isLocationEnabled
                         } else {
-                            android.location.LocationManager.NETWORK_PROVIDER
+                            locationManager.isProviderEnabled(android.location.LocationManager.GPS_PROVIDER) ||
+                                locationManager.isProviderEnabled(android.location.LocationManager.NETWORK_PROVIDER)
                         }
+                        if (!isLocationOn) {
+                            Toast.makeText(context, "Turn on Location to tag entry", Toast.LENGTH_SHORT).show()
+                            runCatching {
+                                context.startActivity(
+                                    android.content.Intent(android.provider.Settings.ACTION_LOCATION_SOURCE_SETTINGS).apply {
+                                        addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                                    }
+                                )
+                            }
+                        } else {
+                        // Prefer the freshest cached fix across all providers (up to 24h fallback for indoor saves).
+                        val providers = buildList {
+                            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+                                add(android.location.LocationManager.FUSED_PROVIDER)
+                            }
+                            add(android.location.LocationManager.GPS_PROVIDER)
+                            add(android.location.LocationManager.NETWORK_PROVIDER)
+                            add(android.location.LocationManager.PASSIVE_PROVIDER)
+                        }
+                        val bestLastKnown = providers
+                            .mapNotNull { provider ->
+                                runCatching { locationManager.getLastKnownLocation(provider) }.getOrNull()
+                            }
+                            .maxByOrNull { it.time }
+
+                        if (bestLastKnown != null && (System.currentTimeMillis() - bestLastKnown.time) < 24 * 60 * 60 * 1000L) {
+                            currentLocation = bestLastKnown
+                        }
+
+                        // Request a fresh fix using FUSED_PROVIDER (API 31+) or NETWORK/GPS fallback.
                         if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
-                            locationManager.getCurrentLocation(
-                                provider,
-                                null,
-                                context.mainExecutor
-                            ) { loc ->
-                                if (loc != null) {
-                                    currentLocation = loc
+                            val freshProvider = when {
+                                android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S &&
+                                    locationManager.isProviderEnabled(android.location.LocationManager.FUSED_PROVIDER) ->
+                                    android.location.LocationManager.FUSED_PROVIDER
+                                locationManager.isProviderEnabled(android.location.LocationManager.NETWORK_PROVIDER) ->
+                                    android.location.LocationManager.NETWORK_PROVIDER
+                                locationManager.isProviderEnabled(android.location.LocationManager.GPS_PROVIDER) ->
+                                    android.location.LocationManager.GPS_PROVIDER
+                                else -> null
+                            }
+                            if (freshProvider != null) {
+                                locationManager.getCurrentLocation(
+                                    freshProvider,
+                                    null,
+                                    context.mainExecutor
+                                ) { loc ->
+                                    if (loc != null) {
+                                        currentLocation = loc
+                                    }
                                 }
                             }
                         }
+                        }
                     }
-                } catch (e: Exception) {
+                } catch (_: Exception) {
                     // ignore
                 }
             }
@@ -539,17 +572,26 @@ fun DashboardScreen(
                         if (locationPermissionGranted) {
                             try {
                                 val locationManager = context.getSystemService(android.content.Context.LOCATION_SERVICE) as android.location.LocationManager
-                                val lastKnown = if (context.checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED ||
-                                    context.checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED) {
-                                    locationManager.getLastKnownLocation(android.location.LocationManager.GPS_PROVIDER)
-                                        ?: locationManager.getLastKnownLocation(android.location.LocationManager.NETWORK_PROVIDER)
-                                        ?: locationManager.getLastKnownLocation(android.location.LocationManager.PASSIVE_PROVIDER)
+                                val hasPerm = context.checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED ||
+                                    context.checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED
+                                val providers = buildList {
+                                    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+                                        add(android.location.LocationManager.FUSED_PROVIDER)
+                                    }
+                                    add(android.location.LocationManager.GPS_PROVIDER)
+                                    add(android.location.LocationManager.NETWORK_PROVIDER)
+                                    add(android.location.LocationManager.PASSIVE_PROVIDER)
+                                }
+                                val lastKnown = if (hasPerm) {
+                                    providers.mapNotNull { provider ->
+                                        runCatching { locationManager.getLastKnownLocation(provider) }.getOrNull()
+                                    }.maxByOrNull { it.time }
                                 } else null
-                                if (lastKnown != null && (System.currentTimeMillis() - lastKnown.time) < 15 * 60 * 1000) {
+                                if (lastKnown != null && (System.currentTimeMillis() - lastKnown.time) < 24 * 60 * 60 * 1000L) {
                                     lat = lastKnown.latitude
                                     lon = lastKnown.longitude
                                 }
-                            } catch (e: Exception) {
+                            } catch (_: Exception) {
                                 // ignore to avoid crash
                             }
                         }
