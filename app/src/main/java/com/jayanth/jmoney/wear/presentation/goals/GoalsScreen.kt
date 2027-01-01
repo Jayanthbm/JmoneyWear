@@ -131,7 +131,7 @@ fun GoalsScreen(
                     val progressColor = milestoneColor
 
                     ExpressiveCard(
-                        onClick = { viewModel.toggleGoalExpanded(item.goal.id) }
+                        onClick = {}
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
@@ -222,37 +222,6 @@ fun GoalsScreen(
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.padding(top = 2.dp)
                             )
-                        }
-
-                        if (state.expandedGoalId == item.goal.id) {
-                            Spacer(modifier = Modifier.height(6.dp))
-                            if (state.selectedContributions.isEmpty()) {
-                                Text(
-                                    text = "No contributions yet",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            } else {
-                                state.selectedContributions.forEach { contrib ->
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
-                                        horizontalArrangement = Arrangement.SpaceBetween
-                                    ) {
-                                        Text(
-                                            text = contrib.note?.takeIf { it.isNotBlank() } ?: contrib.date,
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            maxLines = 1,
-                                            modifier = Modifier.weight(1f)
-                                        )
-                                        Text(
-                                            text = "+${formatCurrency(contrib.amount)}",
-                                            style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
-                                            color = Color(0xFF4ADE80)
-                                        )
-                                    }
-                                }
-                            }
                         }
                     }
                 }

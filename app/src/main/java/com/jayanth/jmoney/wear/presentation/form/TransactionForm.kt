@@ -123,6 +123,23 @@ fun TransactionForm(
                 if (parsed.keyword.isNotBlank()) {
                     description = parsed.keyword
                 }
+                val lowerSpoken = spoken.lowercase()
+                val matchedPayee = payees
+                    .sortedByDescending { it.name.length }
+                    .firstOrNull { it.name.isNotBlank() && lowerSpoken.contains(it.name.lowercase()) }
+                val matchedCategory = categories
+                    .filter { it.type.equals(type, ignoreCase = true) }
+                    .sortedByDescending { it.name.length }
+                    .firstOrNull { it.name.isNotBlank() && lowerSpoken.contains(it.name.lowercase()) }
+                if (matchedPayee != null) selectedPayee = matchedPayee
+                if (matchedCategory != null) selectedCategory = matchedCategory
+
+                val summary = buildList {
+                    add(formatCurrency(parsed.amount))
+                    matchedCategory?.let { add(it.name) }
+                    matchedPayee?.let { add(it.name) }
+                }.joinToString(" · ")
+                Toast.makeText(context, summary, Toast.LENGTH_SHORT).show()
             } else {
                 Toast.makeText(context, "Say an amount, e.g. \"Coffee 180\"", Toast.LENGTH_SHORT).show()
             }
@@ -206,8 +223,36 @@ fun TransactionForm(
                             text = headerTitle,
                             style = MaterialTheme.typography.titleSmall,
                             color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.padding(bottom = 8.dp)
+                            modifier = Modifier.padding(bottom = 6.dp)
                         )
+                    }
+
+                    // Voice Quick Entry Card (top for instant access without scrolling)
+                    item {
+                        ExpressiveCard(
+                            onClick = { launchVoiceInput() },
+                            colors = CardDefaults.cardColors(
+                                containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                                contentColor = MaterialTheme.colorScheme.onSecondaryContainer
+                            )
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.Mic,
+                                    contentDescription = "Voice Entry",
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(modifier = Modifier.size(6.dp))
+                                Text(
+                                    text = "Voice Entry",
+                                    style = MaterialTheme.typography.labelLarge
+                                )
+                            }
+                        }
                     }
 
                     // Amount Card
@@ -296,21 +341,15 @@ fun TransactionForm(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 4.dp),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally)
+                                .padding(horizontal = 8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterHorizontally)
                         ) {
                             ExpressiveButton(
                                 onClick = onCancel,
                                 icon = Icons.Filled.Clear,
                                 isPrimary = false,
                                 isError = true,
-                                size = 48.dp
-                            )
-                            ExpressiveButton(
-                                onClick = { launchVoiceInput() },
-                                icon = Icons.Filled.Mic,
-                                isPrimary = false,
-                                size = 48.dp
+                                size = 52.dp
                             )
                             ExpressiveButton(
                                 onClick = {
@@ -330,7 +369,7 @@ fun TransactionForm(
                                 },
                                 icon = Icons.Filled.Check,
                                 isPrimary = true,
-                                size = 48.dp
+                                size = 52.dp
                             )
                         }
                     }
