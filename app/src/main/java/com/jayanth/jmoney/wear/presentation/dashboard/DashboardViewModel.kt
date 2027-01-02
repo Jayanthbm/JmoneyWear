@@ -18,6 +18,7 @@ import com.jayanth.jmoney.wear.data.repository.SyncState
 import com.jayanth.jmoney.wear.data.work.TileUpdateHelper
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -25,6 +26,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -79,87 +81,97 @@ class DashboardViewModel @Inject constructor(
 ) : ViewModel() {
 
     private val userId = authRepository.getCurrentUserId() ?: ""
+    private val currentDate = MutableStateFlow(LocalDate.now())
 
     private val _lastAddedTx = MutableStateFlow<TransactionEntity?>(null)
     val lastAddedTx: StateFlow<TransactionEntity?> = _lastAddedTx.asStateFlow()
     private var undoClearJob: Job? = null
 
+    fun refreshCurrentDate() {
+        val now = LocalDate.now()
+        if (currentDate.value != now) {
+            currentDate.value = now
+        }
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
     val dashboardState: StateFlow<DashboardState> = if (userId.isEmpty()) {
         flowOf(DashboardState())
     } else {
-        val today = LocalDate.now()
-        val monthStart = today.withDayOfMonth(1).toString()
-        val monthEnd = today.withDayOfMonth(today.lengthOfMonth()).toString()
+        currentDate.flatMapLatest { today ->
+            val monthStart = today.withDayOfMonth(1).toString()
+            val monthEnd = today.withDayOfMonth(today.lengthOfMonth()).toString()
 
-        // Payday calculation
-        val daysInMonth = today.lengthOfMonth()
-        val currentDay = today.dayOfMonth
-        val remainingDays = daysInMonth - currentDay + 1
-        val nextPayDateInstant = today.plusMonths(1).withDayOfMonth(1)
-        val formattedNextMonth = nextPayDateInstant.format(DateTimeFormatter.ofPattern("MMM 01"))
-        val payDayInfo = PayDayInfo(remainingDays, formattedNextMonth, daysInMonth)
+            // Payday calculation
+            val daysInMonth = today.lengthOfMonth()
+            val currentDay = today.dayOfMonth
+            val remainingDays = daysInMonth - currentDay + 1
+            val nextPayDateInstant = today.plusMonths(1).withDayOfMonth(1)
+            val formattedNextMonth = nextPayDateInstant.format(DateTimeFormatter.ofPattern("MMM 01"))
+            val payDayInfo = PayDayInfo(remainingDays, formattedNextMonth, daysInMonth)
 
-        combine(
-            transactionDao.getMonthlyIncomeFlow(userId, monthStart, monthEnd),
-            transactionDao.getMonthlyExpenseFlow(userId, monthStart, monthEnd),
-            transactionDao.getSpentTodayFlow(userId, today.toString()),
-            transactionDao.getNetWorthFlow(userId),
-            transactionDao.getTransactionsFlow(userId).map { it.take(5) },
-            categoryDao.getCategoriesFlow(userId),
-            payeeDao.getPayeesFlow(userId),
-            quickTransactionDao.getQuickTransactionsFlow(userId),
-            syncRepository.syncState
-        ) { array ->
-            val monthlyIncomeVal = array[0] as? Double
-            val monthlyExpenseVal = array[1] as? Double
-            val spentTodayVal = array[2] as? Double
-            val netWorthVal = array[3] as? Double
-            @Suppress("UNCHECKED_CAST")
-            val recentTx = array[4] as? List<TransactionEntity> ?: emptyList()
-            @Suppress("UNCHECKED_CAST")
-            val cats = array[5] as? List<CategoryEntity> ?: emptyList()
-            @Suppress("UNCHECKED_CAST")
-            val payeesList = array[6] as? List<PayeeEntity> ?: emptyList()
-            @Suppress("UNCHECKED_CAST")
-            val quickTxs = array[7] as? List<QuickTransactionEntity> ?: emptyList()
-            val syncState = array[8] as? SyncState ?: SyncState.Idle
+            combine(
+                transactionDao.getMonthlyIncomeFlow(userId, monthStart, monthEnd),
+                transactionDao.getMonthlyExpenseFlow(userId, monthStart, monthEnd),
+                transactionDao.getSpentTodayFlow(userId, today.toString()),
+                transactionDao.getNetWorthFlow(userId),
+                transactionDao.getTransactionsFlow(userId).map { it.take(5) },
+                categoryDao.getCategoriesFlow(userId),
+                payeeDao.getPayeesFlow(userId),
+                quickTransactionDao.getQuickTransactionsFlow(userId),
+                syncRepository.syncState
+            ) { array ->
+                val monthlyIncomeVal = array[0] as? Double
+                val monthlyExpenseVal = array[1] as? Double
+                val spentTodayVal = array[2] as? Double
+                val netWorthVal = array[3] as? Double
+                @Suppress("UNCHECKED_CAST")
+                val recentTx = array[4] as? List<TransactionEntity> ?: emptyList()
+                @Suppress("UNCHECKED_CAST")
+                val cats = array[5] as? List<CategoryEntity> ?: emptyList()
+                @Suppress("UNCHECKED_CAST")
+                val payeesList = array[6] as? List<PayeeEntity> ?: emptyList()
+                @Suppress("UNCHECKED_CAST")
+                val quickTxs = array[7] as? List<QuickTransactionEntity> ?: emptyList()
+                val syncState = array[8] as? SyncState ?: SyncState.Idle
 
-            val income = monthlyIncomeVal ?: 0.0
-            val expense = monthlyExpenseVal ?: 0.0
-            val spentToday = spentTodayVal ?: 0.0
-            val netWorth = netWorthVal ?: 0.0
+                val income = monthlyIncomeVal ?: 0.0
+                val expense = monthlyExpenseVal ?: 0.0
+                val spentToday = spentTodayVal ?: 0.0
+                val netWorth = netWorthVal ?: 0.0
 
-            val remaining = income - expense
-            val isOverspent = remaining < 0
+                val remaining = income - expense
+                val isOverspent = remaining < 0
 
-            val enrichedQuickTxs = quickTxs.map { qt ->
-                val cat = cats.find { it.id == qt.categoryId }
-                val payee = payeesList.find { it.id == qt.payeeId }
-                QuickTransactionItem(
-                    template = qt,
-                    categoryName = cat?.name,
-                    categoryIcon = cat?.icon,
-                    categoryAppIcon = cat?.appIcon,
-                    payeeName = payee?.name,
-                    payeeLogo = payee?.logo
+                val enrichedQuickTxs = quickTxs.map { qt ->
+                    val cat = cats.find { it.id == qt.categoryId }
+                    val payee = payeesList.find { it.id == qt.payeeId }
+                    QuickTransactionItem(
+                        template = qt,
+                        categoryName = cat?.name,
+                        categoryIcon = cat?.icon,
+                        categoryAppIcon = cat?.appIcon,
+                        payeeName = payee?.name,
+                        payeeLogo = payee?.logo
+                    )
+                }
+
+                DashboardState(
+                    remainingForPeriod = Math.abs(remaining),
+                    isOverspent = isOverspent,
+                    spentToday = spentToday,
+                    monthlyExpense = expense,
+                    monthlyIncome = income,
+                    netWorth = netWorth,
+                    payDayInfo = payDayInfo,
+                    recentTransactions = recentTx,
+                    quickTransactions = enrichedQuickTxs,
+                    categories = cats,
+                    payees = payeesList,
+                    lastSyncTimestamp = syncRepository.getLastSyncTimestamp(),
+                    isSyncing = syncState is SyncState.Syncing
                 )
             }
-
-            DashboardState(
-                remainingForPeriod = Math.abs(remaining),
-                isOverspent = isOverspent,
-                spentToday = spentToday,
-                monthlyExpense = expense,
-                monthlyIncome = income,
-                netWorth = netWorth,
-                payDayInfo = payDayInfo,
-                recentTransactions = recentTx,
-                quickTransactions = enrichedQuickTxs,
-                categories = cats,
-                payees = payeesList,
-                lastSyncTimestamp = syncRepository.getLastSyncTimestamp(),
-                isSyncing = syncState is SyncState.Syncing
-            )
         }
     }.stateIn(
         scope = viewModelScope,
@@ -183,6 +195,7 @@ class DashboardViewModel @Inject constructor(
         longitude: Double? = null
     ) {
         if (userId.isEmpty()) return
+        refreshCurrentDate()
         viewModelScope.launch {
             val newTx = TransactionEntity(
                 id = UUID.randomUUID().toString(),
@@ -249,6 +262,7 @@ class DashboardViewModel @Inject constructor(
     }
 
     fun syncNow() {
+        refreshCurrentDate()
         viewModelScope.launch {
             val result = syncRepository.runFullSync()
             if (result.isSuccess) {
